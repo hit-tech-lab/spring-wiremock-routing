@@ -1,0 +1,32 @@
+# Mô phỏng môi trường SIT: app + WireMock + "API thật" giả lập
+# Build trước: (cd .. && mvn -DskipTests package)
+services:
+  # Giả lập API thật của đối tác. Trên SIT thật thì KHÔNG cần service này.
+  fake-partner-api:
+    image: node:22-alpine
+    working_dir: /srv
+    volumes: ["./fake-partner-api:/srv"]
+    command: node server.js
+    environment: { PORT: "9090" }
+    networks:
+      default:
+        aliases: [api.payment.com, api.sms.com]
+
+  wiremock:
+    image: wiremock/wiremock:3.10.0
+    ports: ["8080:8080"]
+    volumes: ["./wiremock:/home/wiremock"]   # nạp wiremock/mappings/**.json lúc khởi động
+    command: ["--verbose"]
+
+  demo-app:
+    image: eclipse-temurin:17-jre
+    working_dir: /app
+    volumes: ["./demo-app/target:/app"]
+    command: java -jar demo-app.jar
+    ports: ["8081:8081"]
+    environment:
+      SPRING_PROFILES_ACTIVE: sit
+      PAYMENT_URL: http://api.payment.com:9090   # SIT thật: https://api.payment.com
+      SMS_URL: http://api.sms.com:9090
+      MOCK_SERVER_URL: http://wiremock:8080
+    depends_on: [wiremock, fake-partner-api]

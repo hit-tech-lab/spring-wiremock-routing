@@ -1,0 +1,4 @@
+# Chỉ SIT/Dev: bật mock routing
+mock:
+  enabled: true
+  server-url: ${MOCK_SERVER_URL:http://wiremock:8080}

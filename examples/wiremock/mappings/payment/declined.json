@@ -1,0 +1,14 @@
+{
+  "name": "payment - thẻ bị từ chối",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/api.payment.com/v1/payments",
+    "headers": { "X-Mock-Scenario": { "equalTo": "declined" } }
+  },
+  "response": {
+    "status": 402,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "source": "MOCK", "code": "CARD_DECLINED", "message": "Insufficient funds" }
+  }
+}
