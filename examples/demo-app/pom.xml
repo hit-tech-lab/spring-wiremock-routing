@@ -3,21 +3,30 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.4.1</version>
+    <groupId>io.hittechlab</groupId>
+    <artifactId>spring-wiremock-routing</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../pom.xml</relativePath>
   </parent>
-  <groupId>com.example</groupId>
-  <artifactId>mock-demo</artifactId>
-  <version>0.0.1</version>
-  <properties><java.version>17</java.version></properties>
+
+  <artifactId>demo-app</artifactId>
+  <name>demo-app (example)</name>
+
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- Thư viện mock routing: chỉ cần thêm dependency này + mock.enabled/mock.server-url ở SIT -->
+    <dependency>
+      <groupId>io.hittechlab</groupId>
+      <artifactId>mock-routing-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
   </dependencies>
+
   <build>
+    <finalName>demo-app</finalName>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

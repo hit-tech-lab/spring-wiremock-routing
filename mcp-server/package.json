@@ -1,0 +1,31 @@
+{
+  "name": "sit-mock-mcp",
+  "version": "0.1.0",
+  "description": "MCP server cho agent quản lý kịch bản mock trên WireMock SIT (theo quy ước của spring-wiremock-routing)",
+  "type": "module",
+  "bin": {
+    "sit-mock-mcp": "dist/index.js",
+    "sit-mock-cleanup": "dist/cleanup.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "cleanup": "node dist/cleanup.js",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}

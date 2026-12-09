@@ -76,19 +76,21 @@ Thêm host vào đầu path, nhờ đó một WireMock phục vụ được mọ
 
 ### 3.1. Phía ứng dụng (Spring Boot)
 
+Đóng gói thành thư viện `mock-routing-spring-boot-starter` (thư mục cùng tên trong repo).
+
 | Thành phần | Vai trò |
 |---|---|
 | `MockRoutingInterceptor` | Đọc `X-Mock` từ request đi vào; nếu host của lời gọi external nằm trong danh sách thì đổi URI sang mock server, chuyển tiếp `X-Mock-Scenario`, bỏ header xác thực (`Authorization`, `X-Api-Key`, `Cookie`) |
-| `MockRoutingConfig` | `@ConditionalOnProperty(mock.enabled=true)`; đăng ký interceptor cho **mọi** `RestClient` qua `RestClientCustomizer` |
-| `MockProperties` | `mock.enabled`, `mock.server-url` |
+| `MockRoutingAutoConfiguration` | `@ConditionalOnProperty(mock.enabled=true)`; đăng ký interceptor cho **mọi** `RestClient` (`RestClientCustomizer`) và `RestTemplate` (`RestTemplateCustomizer`) |
+| `MockRoutingProperties` | `mock.enabled`, `mock.server-url` |
 | Các client (`PaymentClient`, ...) | Không có dòng code nào liên quan tới mock; chỉ cần tạo từ `RestClient.Builder` do Spring inject |
 
 Tương đương cho các loại client khác:
 
 | Client | Chỗ đăng ký |
 |---|---|
-| `RestClient` | `RestClientCustomizer` (như demo) |
-| `RestTemplate` | `RestTemplateCustomizer` + `ClientHttpRequestInterceptor` |
+| `RestClient` | `RestClientCustomizer` (đã có trong starter) |
+| `RestTemplate` | `RestTemplateCustomizer` (đã có trong starter) |
 | `WebClient` | `WebClientCustomizer` + `ExchangeFilterFunction`; lấy header từ Reactor Context |
 | OpenFeign | Bean `RequestInterceptor` toàn cục |
 
@@ -124,17 +126,30 @@ wiremock/mappings/
 - Kịch bản tạm thời: thêm qua `POST /__admin/mappings`, đặt tên có tiền tố người tạo (`an.fraud`)
   kèm `metadata.owner`, xóa bằng `POST /__admin/mappings/remove-by-metadata`.
 
+### 3.3. MCP cho agent: `sit-mock-mcp`
+
+Thư mục `mcp-server/`. Agent (Claude Code, Cursor, ...) quản lý kịch bản mock bằng hội thoại; MCP chỉ gọi
+Admin API của WireMock, kèm quy ước và giới hạn quyền:
+
+- Mock tạm gắn `metadata: { source: "mcp", owner, createdAt }`; `owner` lấy từ `MOCK_OWNER` lúc cài, agent không tự điền.
+- Tên kịch bản mock tạm là `<owner>.<tên>` để không trùng.
+- Chỉ sửa/xóa mock tạm của chính mình; mock dùng chung (từ Git) chỉ được xem; không có tool reset toàn bộ.
+- Tool: `list_apis`, `list_scenarios`, `get_scenario`, `create_scenario`, `update_scenario`, `delete_scenario`,
+  `delete_my_scenarios`, `get_test_headers`, `recent_requests`, `unmatched_requests`.
+- `cleanup.js` chạy định kỳ xóa mock tạm quá hạn.
+
 ## 4. Kế hoạch triển khai
 
-| Giai đoạn | Nội dung | Kết quả |
-|---|---|---|
-| **0. Chuẩn hoá client** | Rà soát toàn bộ chỗ gọi API external; đảm bảo tạo từ Builder/bean do Spring quản lý (không `new RestTemplate()`, không `RestClient.create()`); gom vào các class client riêng | Danh sách API external + client đã chuẩn hoá |
-| **1. Thư viện dùng chung** | Đóng gói `MockRoutingInterceptor` + auto-config thành 1 starter nội bộ (`mock-routing-spring-boot-starter`) hỗ trợ RestClient/RestTemplate/WebClient/Feign | Các service chỉ cần thêm dependency + `mock.enabled` |
-| **2. Dựng WireMock trên SIT** | Deploy WireMock (Docker/K8s) trong mạng nội bộ SIT, không mở ra ngoài; mount mappings từ repo; cấu hình `mock.server-url` cho các service SIT | WireMock chạy ổn định trên SIT |
-| **3. Kịch bản mock** | Mỗi API external: success + các lỗi chính (4xx nghiệp vụ, 5xx, timeout, rate limit). Review qua PR | Bộ mapping chuẩn trong Git |
-| **4. Hướng dẫn QA** | Postman collection/environment có sẵn header `X-Mock`, `X-Mock-Scenario`; tài liệu danh sách kịch bản cho từng API | QA tự test các case lỗi không cần dev |
-| **5. Mở rộng** | `TaskDecorator` cho `@Async`/thread pool; lan truyền header giữa các microservice (thư viện chung hoặc OpenTelemetry Baggage); header trong message Kafka/MQ cho consumer | Mock hoạt động xuyên suốt chuỗi service |
-| **6. Bảo vệ & giám sát** | Chặn `X-Mock*` ở API Gateway production; CI kiểm tra config prod không có `mock.enabled=true`; job định kỳ gọi API thật/sandbox (smoke test) để phát hiện mock lệch so với API thật | Không rò rỉ sang prod; mock luôn sát API thật |
+| Giai đoạn | Nội dung | Kết quả | Trạng thái |
+|---|---|---|---|
+| **0. Chuẩn hoá client** | Rà soát toàn bộ chỗ gọi API external; đảm bảo tạo từ Builder/bean do Spring quản lý (không `new RestTemplate()`, không `RestClient.create()`); gom vào các class client riêng | Danh sách API external + client đã chuẩn hoá | Chưa bắt đầu |
+| **1. Thư viện dùng chung** | Đóng gói `MockRoutingInterceptor` + auto-config thành 1 starter nội bộ (`mock-routing-spring-boot-starter`) hỗ trợ RestClient/RestTemplate/WebClient/Feign | Các service chỉ cần thêm dependency + `mock.enabled` | Đã có cho RestClient/RestTemplate; còn WebClient/Feign |
+| **2. Dựng WireMock trên SIT** | Deploy WireMock (Docker/K8s) trong mạng nội bộ SIT, không mở ra ngoài; mount mappings từ repo; cấu hình `mock.server-url` cho các service SIT | WireMock chạy ổn định trên SIT | Chưa bắt đầu (có mẫu trong `examples/`) |
+| **3. Kịch bản mock** | Mỗi API external: success + các lỗi chính (4xx nghiệp vụ, 5xx, timeout, rate limit). Review qua PR | Bộ mapping chuẩn trong Git | Có mẫu trong `examples/wiremock/mappings` |
+| **4. Hướng dẫn QA** | Postman collection/environment có sẵn header `X-Mock`, `X-Mock-Scenario`; tài liệu danh sách kịch bản cho từng API | QA tự test các case lỗi không cần dev | Chưa bắt đầu |
+| **5. Mở rộng** | `TaskDecorator` cho `@Async`/thread pool; lan truyền header giữa các microservice (thư viện chung hoặc OpenTelemetry Baggage); header trong message Kafka/MQ cho consumer | Mock hoạt động xuyên suốt chuỗi service | Chưa bắt đầu |
+| **6. Bảo vệ & giám sát** | Chặn `X-Mock*` ở API Gateway production; CI kiểm tra config prod không có `mock.enabled=true`; job định kỳ gọi API thật/sandbox (smoke test) để phát hiện mock lệch so với API thật | Không rò rỉ sang prod; mock luôn sát API thật | Chưa bắt đầu |
+| **7. MCP cho agent** | MCP server để agent tạo/sửa/xóa kịch bản mock tạm theo owner; job dọn mock quá hạn; cài cho dev/QA | Tạo case lỗi bằng hội thoại, không cần viết JSON | Đã có bản 0.1 (`mcp-server/`) |
 
 ## 5. Rủi ro & lưu ý
 

@@ -1,4 +1,4 @@
-package com.example.demo.mock;
+package io.hittechlab.mockrouting;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;

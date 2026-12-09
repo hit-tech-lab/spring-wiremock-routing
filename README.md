@@ -1,89 +1,50 @@
-# Mock API external theo từng request trên SIT/Dev (Spring Boot + WireMock)
+# spring-wiremock-routing
 
-Trên cùng một môi trường SIT: **ai cần mock API nào thì gửi header để mock API đó**,
+Mock API external **theo từng request** trên SIT/Dev: ai cần mock API nào thì gửi header để mock API đó,
 người khác vẫn gọi API thật. Không sửa config, không deploy lại, không cấu hình theo từng API.
 
-- **Kế hoạch & ý tưởng chi tiết:** [docs/PLAN.md](docs/PLAN.md)
-- **Demo chạy được:** Spring Boot app + WireMock + API "thật" giả lập
-
-## Cách dùng (tester)
-
-```bash
-# Không header → mọi API gọi thật
-curl -X POST 'http://app-sit/orders/O1/checkout?amount=100'
-
-# Chỉ mock API payment (response mặc định), các API khác vẫn gọi thật
-curl -X POST 'http://app-sit/orders/O2/checkout?amount=100' -H 'X-Mock: api.payment.com'
-
-# Mock payment với kịch bản "declined"
-curl -X POST 'http://app-sit/orders/O3/checkout?amount=100' \
-  -H 'X-Mock: api.payment.com' -H 'X-Mock-Scenario: declined'
-
-# Mock tất cả API
-curl -X POST 'http://app-sit/orders/O4/checkout?amount=100' -H 'X-Mock: *'
+```
+Tester ── X-Mock: api.payment.com ──► Spring App (SIT) ──┬─► api.payment.com  →  WireMock (mock)
+          X-Mock-Scenario: declined                      └─► api.sms.com      →  API THẬT
+Người khác (không header) ─────────────► Spring App ──────────► mọi API       →  API THẬT
 ```
 
-## Cấu hình (chỉ SIT/Dev)
+## Repo gồm những gì
+
+| Thư mục | Loại | Dành cho | Nội dung |
+|---|---|---|---|
+| [`mock-routing-spring-boot-starter/`](mock-routing-spring-boot-starter/) | **Triển khai** | Dev các service Spring | Thư viện: thêm dependency + 2 dòng config là service hỗ trợ mock theo header |
+| [`mcp-server/`](mcp-server/) | **Triển khai** | Dev/QA dùng agent (Claude Code, Cursor...) | MCP server để agent tạo/sửa/xóa kịch bản mock trên WireMock SIT |
+| [`examples/`](examples/) | **Ví dụ** | Người muốn chạy thử | App demo dùng starter + WireMock + "API thật" giả lập, chạy bằng Docker hoặc script |
+| [`docs/PLAN.md`](docs/PLAN.md) | Tài liệu | Cả team | Bối cảnh, thiết kế, kế hoạch triển khai, rủi ro, các phương án đã cân nhắc |
+
+## Bắt đầu nhanh
+
+**1. Service Spring:** thêm starter (xem [hướng dẫn](mock-routing-spring-boot-starter/README.md))
 
 ```yaml
+# application-sit.yml
 mock:
   enabled: true
   server-url: http://wiremock:8080
 ```
 
-Production không khai báo → không nạp interceptor → luôn gọi API thật.
+**2. WireMock trên SIT:** chạy WireMock, kịch bản dùng chung lưu trong Git (mẫu: [`examples/wiremock/mappings`](examples/wiremock/mappings)).
 
-## Cấu trúc
+**3. Tester gửi header:**
 
-```
-app/                                   Spring Boot demo
-  src/main/java/.../mock/
-    MockRoutingInterceptor.java        ← toàn bộ logic mock (1 class)
-    MockRoutingConfig.java             ← chỉ bật khi mock.enabled=true
-    MockProperties.java
-  src/main/java/.../client/            client gọi API external (không có code mock)
-  src/main/resources/application*.yml
-wiremock/mappings/                     kịch bản mock (mỗi API 1 thư mục, mỗi kịch bản 1 file)
-partner-api/server.js                  giả lập "API thật" của đối tác cho demo
-docker-compose.yml                     chạy cả bộ
-scripts/run-local.sh                   chạy không cần Docker
-docs/PLAN.md                           kế hoạch & ý tưởng
-```
-
-## Chạy demo
-
-Yêu cầu: Java 17+, Maven, Docker (hoặc Node.js 18+ nếu chạy không Docker).
-
-```bash
-(cd app && mvn -DskipTests package)
-docker compose up
-```
-
-Không dùng Docker: thêm `127.0.0.1 api.payment.com api.sms.com` vào `/etc/hosts`, rồi chạy `./scripts/run-local.sh`.
-
-App: `http://localhost:8081` · WireMock: `http://localhost:8080` (Admin: `/__admin/mappings`)
-
-## Kịch bản có sẵn
-
-| API | `X-Mock-Scenario` | Response |
+| Header | Ý nghĩa | Ví dụ |
 |---|---|---|
-| payment | *(không truyền)* | 200 SUCCESS |
-| payment | `declined` | 402 CARD_DECLINED |
-| payment | `timeout` | trả sau 10s (app timeout 3s) |
-| payment | `error500` | 500 |
-| sms | *(không truyền)* | 200 SENT |
+| `X-Mock` | API nào cần mock (`*` = tất cả) | `api.payment.com,api.sms.com` |
+| `X-Mock-Scenario` | Kịch bản nào (bỏ trống = mặc định) | `declined` |
 
-## Thêm kịch bản lúc runtime
+**4. (Tuỳ chọn) Agent quản lý mock qua MCP:** xem [`mcp-server/`](mcp-server/README.md).
+
+**Chạy thử toàn bộ:** xem [`examples/`](examples/README.md).
+
+## Build
 
 ```bash
-curl -X POST http://localhost:8080/__admin/mappings -d '{
-  "priority": 1,
-  "metadata": { "owner": "an" },
-  "request": {
-    "method": "POST",
-    "urlPath": "/api.payment.com/v1/payments",
-    "headers": { "X-Mock-Scenario": { "equalTo": "an.fraud" } }
-  },
-  "response": { "status": 403, "jsonBody": { "code": "FRAUD_SUSPECTED" } }
-}'
+mvn package                         # starter + demo-app (kèm unit test)
+(cd mcp-server && npm ci && npm run build)
 ```
