@@ -1,0 +1,16 @@
+{
+  "name": "payment - success (mặc định)",
+  "priority": 10,
+  "request": { "method": "POST", "urlPath": "/api.payment.com/v1/payments" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "source": "MOCK",
+      "transactionId": "TX-{{randomValue length=8 type='NUMERIC'}}",
+      "orderId": "{{jsonPath request.body '$.orderId'}}",
+      "status": "SUCCESS"
+    },
+    "transformers": ["response-template"]
+  }
+}

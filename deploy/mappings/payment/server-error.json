@@ -1,0 +1,14 @@
+{
+  "name": "payment - lỗi 500",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/api.payment.com/v1/payments",
+    "headers": { "X-Mock-Scenario": { "equalTo": "error500" } }
+  },
+  "response": {
+    "status": 500,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "source": "MOCK", "error": "Internal Server Error" }
+  }
+}

@@ -14,6 +14,7 @@ Người khác (không header) ─────────────► Spring
 | Thư mục | Loại | Dành cho | Nội dung |
 |---|---|---|---|
 | [`mock-routing-spring-boot-starter/`](mock-routing-spring-boot-starter/) | **Triển khai** | Dev các service Spring | Thư viện: thêm dependency + 2 dòng config là service hỗ trợ mock theo header |
+| [`deploy/`](deploy/) | **Triển khai** | Người deploy SIT | Script `deploy.sh` chạy WireMock bằng docker + kịch bản mock dùng chung |
 | [`mcp-server/`](mcp-server/) | **Triển khai** | Dev/QA dùng agent (Claude Code, Cursor...) | MCP server để agent tạo/sửa/xóa kịch bản mock trên WireMock SIT |
 | [`examples/`](examples/) | **Ví dụ** | Người muốn chạy thử | App demo dùng starter + WireMock + "API thật" giả lập, chạy bằng Docker hoặc script |
 | [`docs/PLAN.md`](docs/PLAN.md) | Tài liệu | Cả team | Bối cảnh, thiết kế, kế hoạch triển khai, rủi ro, các phương án đã cân nhắc |
@@ -29,7 +30,7 @@ mock:
   server-url: http://wiremock:8080
 ```
 
-**2. WireMock trên SIT:** chạy WireMock, kịch bản dùng chung lưu trong Git (mẫu: [`examples/wiremock/mappings`](examples/wiremock/mappings)).
+**2. WireMock trên SIT:** trên máy SIT chạy `cd deploy && ./deploy.sh` (xem [`deploy/README.md`](deploy/README.md)).
 
 **3. Tester gửi header:**
 
