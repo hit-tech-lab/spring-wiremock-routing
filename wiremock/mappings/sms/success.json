@@ -1,0 +1,10 @@
+{
+  "name": "sms - success",
+  "priority": 10,
+  "request": { "method": "POST", "urlPath": "/api.sms.com/v1/send" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "source": "MOCK", "messageId": "SMS-MOCK-001", "status": "SENT" }
+  }
+}

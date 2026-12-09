@@ -1,0 +1,19 @@
+server:
+  port: 8081
+
+# URL thật của các API external — giữ nguyên, không đổi theo mock
+external:
+  payment:
+    url: ${PAYMENT_URL:https://api.payment.com}
+  sms:
+    url: ${SMS_URL:https://api.sms.com}
+
+spring:
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
+
+# Mặc định (Production): tắt mock
+mock:
+  enabled: false
